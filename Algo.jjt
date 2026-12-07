@@ -15,7 +15,7 @@
 options {
   STATIC = false;
   NODE_DEFAULT_VOID = true;   // seuls les noeuds explicitement marques (#Nom) sont crees
-  MULTI = false;
+  MULTI = true;
 }
 
 PARSER_BEGIN(AlgoParser)

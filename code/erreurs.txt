@@ -1,0 +1,10 @@
+Algo Test
+GLOBAL_DECLARATION{
+  CONSTANTE INTEGER MAX = 5
+}
+PROCEDURE_MAIN() {
+  INTEGER x
+  LET x = "texte"
+  LET y = 3
+  LET MAX = 4
+}
