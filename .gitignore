@@ -1,2 +1,19 @@
-*.java
+# Fichiers compiles
 *.class
+
+# Fichiers generes par JavaCC
+Kijuro.jj
+Kijuro.java
+KijuroConstants.java
+KijuroTokenManager.java
+SimpleCharStream.java
+Token.java
+TokenMgrError.java
+ParseException.java
+
+# Fichiers generes par JJTree
+AST*.java
+SimpleNode.java
+Node.java
+KijuroTreeConstants.java
+JJTKijuroState.java

@@ -1,0 +1,19 @@
+PROCEDURE_MAIN(){
+    INTEGER x1
+    INTEGER x2
+    INTEGER x3
+    INTEGER x4
+    FLOAT y1
+
+    LET x1 = 5 + 2 * 3
+    LET x2 = (5 + 2) * 3
+    LET x3 = 20 - 6 - 4
+    LET x4 = -8 / 2
+    LET y1 = 2.5 + 3.5
+
+    print(x1)
+    print(x2)
+    print(x3)
+    print(x4)
+    print(y1)
+}

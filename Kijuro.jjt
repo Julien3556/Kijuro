@@ -1,0 +1,821 @@
+// Kijuro - grammaire JavaCC / JJTree 7
+// Analyse lexicale, analyse syntaxique et construction de l'AST.
+// Aucune evaluation ni verification des types a ce stade.
+
+options {
+    STATIC = false;
+    MULTI = true;
+    NODE_DEFAULT_VOID = true;
+    IGNORE_CASE = false;
+}
+
+PARSER_BEGIN(Kijuro)
+
+public class Kijuro {
+
+    public static void main(String[] args) {
+
+        Kijuro parser = new Kijuro(System.in);
+
+        try {
+            parser.Programme();
+
+            SimpleNode racine = (SimpleNode) parser.jjtree.rootNode();
+
+            System.out.println("Syntaxe correcte");
+            AfficheurAST.afficher(racine, "");
+        } catch (ParseException e) {
+            System.out.println("Erreur syntaxique");
+            System.out.println(e.getMessage());
+            System.exit(1);
+
+        } catch (TokenMgrError e) {
+            System.out.println("Erreur lexicale");
+            System.out.println(e.getMessage());
+            System.exit(1);
+        }
+    }
+
+}
+
+PARSER_END(Kijuro)
+
+// ============================================================
+// 1. ANALYSE LEXICALE
+// ============================================================
+
+// Les fins de ligne restent des tokens : elles terminent les instructions.
+SKIP :
+{
+      " "
+    | "\t"
+    | < COMMENTAIRE : "//" (~["\r", "\n"])* >
+}
+
+TOKEN :
+{
+    // Organisation du programme
+      < ALGO : "Algo" >
+    | < GLOBAL_DECLARATION : "GLOBAL_DECLARATION" >
+    | < PROCEDURE_MAIN : "PROCEDURE_MAIN" >
+    | < PROCEDURE : "PROCEDURE" >
+    | < FUNCTION : "FUNCTION" >
+    // MAIN reste reserve : aucune procedure ou fonction ordinaire de ce nom.
+    | < MAIN : "MAIN" >
+    | < RETURN : "RETURN" >
+
+    // Declarations et types
+    | < CONSTANTE : "CONSTANTE" >
+    | < LET : "LET" >
+    | < INTEGER : "INTEGER" >
+    | < FLOAT : "FLOAT" >
+    | < STRING : "STRING" >
+    | < BOOLEAN : "BOOLEAN" >
+    | < TABLE_INTEGER : "TABLE_INTEGER" >
+    | < TABLE_FLOAT : "TABLE_FLOAT" >
+    | < TABLE_STRING : "TABLE_STRING" >
+    | < TABLE_BOOLEAN : "TABLE_BOOLEAN" >
+
+    // Controle de flux
+    | < IF : "IF" >
+    | < ISTRUE : "ISTRUE" >
+    | < ELSE : "ELSE" >
+    | < WHILE : "WHILE" >
+    | < FOR : "FOR" >
+    | < TO : "TO" >
+    | < DO : "DO" >
+
+    // Operateurs logiques
+    | < AND : "AND" >
+    | < OR : "OR" >
+    | < NOT : "NOT" >
+    | < XOR : "XOR" >
+
+    // Fonctions et procedure predefinies
+    | < PRINT : "print" >
+    | < SIZE : "size" >
+    | < READ_INTEGER : "readInteger" >
+    | < READ_FLOAT : "readFloat" >
+    | < READ_STRING : "readString" >
+    | < READ_BOOLEAN : "readBoolean" >
+
+    // Operateurs et separateurs
+    | < EGAL : "=" >
+    | < DIFFERENT : "!=" >
+    | < SUPERIEUR_EGAL : ">=" >
+    | < INFERIEUR_EGAL : "<=" >
+    | < SUPERIEUR : ">" >
+    | < INFERIEUR : "<" >
+    | < PLUS : "+" >
+    | < MOINS : "-" >
+    | < FOIS : "*" >
+    | < DIV : "/" >
+    | < PAR_OUV : "(" >
+    | < PAR_FERM : ")" >
+    | < ACC_OUV : "{" >
+    | < ACC_FERM : "}" >
+    | < CROCHET_OUV : "[" >
+    | < CROCHET_FERM : "]" >
+    | < VIRGULE : "," >
+    | < POINT_VIRGULE : ";" >
+    | < EOL : "\r\n" | "\n" | "\r" >
+
+    // Litteraux : le signe moins est traite par la grammaire.
+    | < TRUE : "True" >
+    | < FALSE : "False" >
+    | < FLOTTANT : (["0"-"9"])+ "." (["0"-"9"])+ >
+    | < ENTIER : (["0"-"9"])+ >
+    | < CHAINE : "\"" (~["\"", "\r", "\n"])* "\"" >
+
+    // Les mots-cles sont avant ID pour les conflits de meme longueur.
+    | < ID : ["a"-"z", "A"-"Z"]
+             (["a"-"z", "A"-"Z", "0"-"9", "_"])* >
+}
+
+// ============================================================
+// 2. STRUCTURE DU PROGRAMME
+// ============================================================
+
+// En-tete Algo ID facultatif (choix provisoire conserve).
+// Seules les formes GLOBAL_DECLARATION et PROCEDURE_MAIN() sont admises.
+void Programme() #Programme :
+{
+    Token nom;
+}
+{
+    (<EOL>)*
+
+    [
+        <ALGO> nom = <ID>
+
+        {
+            jjtThis.jjtSetValue(nom.image);
+        }
+
+        (<EOL>)*
+    ]
+
+    [
+        GlobalDec()
+        (<EOL>)*
+    ]
+
+    (
+        LOOKAHEAD( <PROCEDURE> <ID> | <FUNCTION> )
+
+        (
+              ProcDef()
+            | FoncDef()
+        )
+
+        (<EOL>)*
+    )*
+
+    ProcMain()
+
+    (<EOL>)*
+    <EOF>
+}
+
+void GlobalDec() #GlobalDeclaration :
+{}
+{
+    <GLOBAL_DECLARATION>
+    <ACC_OUV>
+
+    (<EOL>)*
+
+    (
+        (
+              DecConst()
+            | DecGlobale()
+        )
+
+        FinLigne()
+    )*
+
+    <ACC_FERM>
+}
+
+void ProcMain() #ProcedureMain :
+{}
+{
+    <PROCEDURE_MAIN>
+    <PAR_OUV> <PAR_FERM>
+
+    Corps()
+}
+
+void Corps() :
+{}
+{
+    <ACC_OUV>
+    (<EOL>)*
+
+    DeclarationsVariables()
+    BlocInst()
+
+    <ACC_FERM>
+}
+
+void FinLigne() :
+{}
+{
+    (<EOL>)+
+}
+
+void BlocInst() :
+{}
+{
+    (
+        Instruction()
+        FinLigne()
+    )*
+}
+
+void Bloc() #Bloc :
+{}
+{
+    <ACC_OUV>
+    (<EOL>)*
+
+    BlocInst()
+
+    <ACC_FERM>
+}
+
+// ============================================================
+// 3. TYPES ET DECLARATIONS
+// ============================================================
+
+// Un type simple ne peut pas avoir de dimension de tableau.
+void TypeSimple() #Type :
+{
+    Token t;
+}
+{
+    (
+          t = <INTEGER>
+        | t = <FLOAT>
+        | t = <STRING>
+        | t = <BOOLEAN>
+    )
+
+    {
+        jjtThis.jjtSetValue(t.image);
+    }
+}
+
+// Les types tableaux sont des mots-cles independants.
+void TypeTable() #Type :
+{
+    Token t;
+}
+{
+    (
+          t = <TABLE_INTEGER>
+        | t = <TABLE_FLOAT>
+        | t = <TABLE_STRING>
+        | t = <TABLE_BOOLEAN>
+    )
+
+    {
+        jjtThis.jjtSetValue(t.image);
+    }
+}
+
+// TypeVariable accepte les deux categories sans ajouter de noeud.
+void TypeVariable() :
+{}
+{
+      TypeSimple()
+    | TypeTable()
+}
+
+void Dimension() #Dimension :
+{
+    Token t;
+}
+{
+    <CROCHET_OUV>
+    t = <ENTIER>
+    <CROCHET_FERM>
+
+    {
+        jjtThis.jjtSetValue(t);
+    }
+}
+
+void DeclarationsVariables() :
+{}
+{
+    (
+        (
+              Declaration()
+            | DecConst()
+        )
+
+        FinLigne()
+    )*
+}
+
+// Variables locales : pas d'initialisation a la declaration.
+void Declaration() #Declaration :
+{
+    Token nom;
+}
+{
+    (
+          TypeSimple() nom = <ID>
+        | TypeTable() nom = <ID> [ Dimension() ]
+    )
+
+    {
+        jjtThis.jjtSetValue(nom.image);
+    }
+}
+
+// Variables globales : initialisation litterale facultative.
+void DecGlobale() #Declaration :
+{
+    Token nom;
+}
+{
+    (
+        TypeSimple() nom = <ID>
+        [ <EGAL> Litteral() ]
+
+        |
+
+        TypeTable() nom = <ID>
+        [ Dimension() ]
+        [ <EGAL> TableauLitteral() ]
+    )
+
+    {
+        jjtThis.jjtSetValue(nom.image);
+    }
+}
+
+// Constantes globales ou locales : initialisation obligatoire.
+void DecConst() #Constante :
+{
+    Token nom;
+}
+{
+    <CONSTANTE>
+
+    (
+        TypeSimple() nom = <ID>
+        <EGAL> Litteral()
+
+        |
+
+        TypeTable() nom = <ID>
+        [ Dimension() ]
+        <EGAL> TableauLitteral()
+    )
+
+    {
+        jjtThis.jjtSetValue(nom.image);
+    }
+}
+
+// ============================================================
+// 4. INSTRUCTIONS ET VARIABLES
+// ============================================================
+
+void Instruction() :
+{}
+{
+      Affectation()
+    | Affichage()
+    | Condition()
+    | BoucleWhile()
+    | BoucleFor()
+    | AppelProc()
+    | Retour()
+}
+
+void Affectation() #Affectation :
+{}
+{
+    <LET> Variable() <EGAL>
+
+    (
+          Expression()
+        | TableauLitteral()
+    )
+}
+
+void Variable() #Variable :
+{
+    Token nom;
+}
+{
+    nom = <ID>
+
+    [
+        <CROCHET_OUV>
+        ExpArith()
+        <CROCHET_FERM>
+    ]
+
+    {
+        jjtThis.jjtSetValue(nom.image);
+    }
+}
+
+// print(), print(expression), print("message", expression)
+// et print("message",) (possibilite issue de la regle formelle).
+void Affichage() #Affichage :
+{}
+{
+    <PRINT> <PAR_OUV>
+
+    [
+        LOOKAHEAD( <CHAINE> <VIRGULE> )
+        Chaine() <VIRGULE> [ Expression() ]
+
+        |
+
+        Expression()
+    ]
+
+    <PAR_FERM>
+}
+
+// ============================================================
+// 5. EXPRESSIONS - PARTIE PRIORITAIRE POUR LE PROJET
+// ============================================================
+// Grammaire commune : les types seront verifies dans l'analyse semantique.
+// Priorites : OR < XOR < AND < comparaisons < +,- < *,/ < unaires.
+// Les noeuds binaires prennent les deux derniers noeuds sur la pile JJTree.
+
+void Expression() :
+{}
+{
+    ExpBool()
+}
+
+void ExpBool() :
+{}
+{
+    TermeXor()
+
+    (
+        <OR> TermeXor() #Ou(2)
+    )*
+}
+
+void TermeXor() :
+{}
+{
+    TermeB()
+
+    (
+        <XOR> TermeB() #Xor(2)
+    )*
+}
+
+void TermeB() :
+{}
+{
+    UnitB()
+
+    (
+        <AND> UnitB() #Et(2)
+    )*
+}
+
+void UnitB() :
+{}
+{
+    Comparaison()
+}
+
+void Comparaison() :
+{}
+{
+    ExpArith()
+
+    [
+          <EGAL> ExpArith() #Egal(2)
+        | <DIFFERENT> ExpArith() #Different(2)
+        | <SUPERIEUR> ExpArith() #Superieur(2)
+        | <INFERIEUR> ExpArith() #Inferieur(2)
+        | <SUPERIEUR_EGAL> ExpArith() #SuperieurEgal(2)
+        | <INFERIEUR_EGAL> ExpArith() #InferieurEgal(2)
+    ]
+}
+
+// Version sans recursion gauche de la grammaire arithmetique formelle.
+void ExpArith() :
+{}
+{
+    Terme()
+
+    (
+          <PLUS> Terme() #Addition(2)
+        | <MOINS> Terme() #Soustraction(2)
+    )*
+}
+
+void Terme() :
+{}
+{
+    Unitaire()
+
+    (
+          <FOIS> Unitaire() #Multiplication(2)
+        | <DIV> Unitaire() #Division(2)
+    )*
+}
+
+void Unitaire() :
+{}
+{
+      <MOINS> Element() #Negatif(1)
+    | <NOT> <PAR_OUV> Expression() <PAR_FERM> #Non(1)
+    | Element()
+}
+
+// Les parentheses ne creent pas de noeud superflu.
+// Cette regle remplace aussi ElementB pour eviter les ambiguities.
+void Element() :
+{}
+{
+      <PAR_OUV> Expression() <PAR_FERM>
+    | Operande()
+}
+
+void Operande() :
+{}
+{
+      LOOKAHEAD(2) AppelFonc()
+    | Variable()
+    | Nombre()
+    | Chaine()
+    | BooleenLitteral()
+}
+
+// Les feuilles stockent le Token entier, afin de conserver image et kind.
+void Nombre() #Valeur :
+{
+    Token t;
+}
+{
+    (
+          t = <ENTIER>
+        | t = <FLOTTANT>
+    )
+
+    {
+        jjtThis.jjtSetValue(t);
+    }
+}
+
+void Chaine() #Valeur :
+{
+    Token t;
+}
+{
+    t = <CHAINE>
+
+    {
+        jjtThis.jjtSetValue(t);
+    }
+}
+
+void BooleenLitteral() #Valeur :
+{
+    Token t;
+}
+{
+    (
+          t = <TRUE>
+        | t = <FALSE>
+    )
+
+    {
+        jjtThis.jjtSetValue(t);
+    }
+}
+
+void Litteral() :
+{}
+{
+      <MOINS> Nombre() #Negatif(1)
+    | Nombre()
+    | Chaine()
+    | BooleenLitteral()
+}
+
+// ============================================================
+// 6. TABLEAUX - SYNTAXE SEULEMENT
+// ============================================================
+
+// Homogeneite des elements a verifier lors de l'analyse semantique.
+void TableauLitteral() #Tableau :
+{}
+{
+    <CROCHET_OUV>
+
+    [
+        Litteral()
+
+        (
+            <VIRGULE> Litteral()
+        )*
+    ]
+
+    <CROCHET_FERM>
+}
+
+// ============================================================
+// 7. CONDITIONS ET BOUCLES - SYNTAXE SEULEMENT
+// ============================================================
+
+void Condition() #Condition :
+{}
+{
+    <IF> <PAR_OUV> Expression() <PAR_FERM>
+    <ISTRUE>
+    Bloc()
+
+    [
+        LOOKAHEAD( (<EOL>)* <ELSE> )
+
+        (<EOL>)*
+        <ELSE>
+        Bloc()
+    ]
+}
+
+void BoucleWhile() #BoucleWhile :
+{}
+{
+    <WHILE> <PAR_OUV> Expression() <PAR_FERM>
+    <DO>
+    Bloc()
+}
+
+// Forme retenue : FOR(INTEGER i = 0 TO 5; +1) DO { ... }
+void BoucleFor() #BoucleFor :
+{
+    Token nom;
+}
+{
+    <FOR> <PAR_OUV>
+
+        <INTEGER> nom = <ID> <EGAL> ExpArith()
+        <TO> ExpArith()
+        <POINT_VIRGULE> Pas()
+
+    <PAR_FERM>
+    <DO>
+    Bloc()
+
+    {
+        jjtThis.jjtSetValue(nom.image);
+    }
+}
+
+void Pas() #Pas :
+{
+    Token signe;
+    Token n;
+}
+{
+    (
+          signe = <PLUS>
+        | signe = <MOINS>
+    )
+
+    n = <ENTIER>
+
+    {
+        jjtThis.jjtSetValue(signe.image + n.image);
+    }
+}
+
+// ============================================================
+// 8. FONCTIONS ET PROCEDURES - SYNTAXE SEULEMENT
+// ============================================================
+
+void ProcDef() #Procedure :
+{
+    Token nom;
+}
+{
+    <PROCEDURE> nom = <ID>
+
+    <PAR_OUV>
+    ListeParams()
+    <PAR_FERM>
+
+    Corps()
+
+    {
+        jjtThis.jjtSetValue(nom.image);
+    }
+}
+
+void FoncDef() #Fonction :
+{
+    Token nom;
+}
+{
+    <FUNCTION> TypeSimple() nom = <ID>
+
+    <PAR_OUV>
+    ListeParams()
+    <PAR_FERM>
+
+    Corps()
+
+    {
+        jjtThis.jjtSetValue(nom.image);
+    }
+}
+
+void Retour() #Retour :
+{}
+{
+    <RETURN> Expression()
+}
+
+void ListeParams() #Parametres :
+{}
+{
+    [
+        Param()
+
+        (
+            <VIRGULE> Param()
+        )*
+    ]
+}
+
+void Param() #Parametre :
+{
+    Token nom;
+}
+{
+    TypeVariable() nom = <ID>
+
+    {
+        jjtThis.jjtSetValue(nom.image);
+    }
+}
+
+void AppelProc() #Appel :
+{
+    Token nom;
+}
+{
+    nom = <ID>
+
+    <PAR_OUV>
+    ListeArguments()
+    <PAR_FERM>
+
+    {
+        jjtThis.jjtSetValue(nom.image);
+    }
+}
+
+void AppelFonc() #Appel :
+{
+    Token nom;
+}
+{
+    (
+          nom = <ID>
+        | nom = <SIZE>
+        | nom = <READ_INTEGER>
+        | nom = <READ_FLOAT>
+        | nom = <READ_STRING>
+        | nom = <READ_BOOLEAN>
+    )
+
+    <PAR_OUV>
+    ListeArguments()
+    <PAR_FERM>
+
+    {
+        jjtThis.jjtSetValue(nom.image);
+    }
+}
+
+void ListeArguments() #Arguments :
+{}
+{
+    [
+        Expression()
+
+        (
+            <VIRGULE> Expression()
+        )*
+    ]
+}
