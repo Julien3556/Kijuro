@@ -99,25 +99,8 @@ TOKEN :
     | < READ_STRING : "readString" >
     | < READ_BOOLEAN : "readBoolean" >
 
-    // Operateurs et separateurs
-    | < EGAL : "=" >
-    | < DIFFERENT : "!=" >
-    | < SUPERIEUR_EGAL : ">=" >
-    | < INFERIEUR_EGAL : "<=" >
-    | < SUPERIEUR : ">" >
-    | < INFERIEUR : "<" >
-    | < PLUS : "+" >
-    | < MOINS : "-" >
-    | < FOIS : "*" >
-    | < DIV : "/" >
-    | < PAR_OUV : "(" >
-    | < PAR_FERM : ")" >
-    | < ACC_OUV : "{" >
-    | < ACC_FERM : "}" >
-    | < CROCHET_OUV : "[" >
-    | < CROCHET_FERM : "]" >
-    | < VIRGULE : "," >
-    | < POINT_VIRGULE : ";" >
+    // Fin de ligne (les operateurs et separateurs sont ecrits
+    // directement dans les productions syntaxiques).
     | < EOL : "\r\n" | "\n" | "\r" >
 
     // Litteraux : le signe moins est traite par la grammaire.
@@ -181,7 +164,7 @@ void GlobalDec() #GlobalDeclaration :
 {}
 {
     <GLOBAL_DECLARATION>
-    <ACC_OUV>
+    "{"
 
     (<EOL>)*
 
@@ -194,14 +177,14 @@ void GlobalDec() #GlobalDeclaration :
         FinLigne()
     )*
 
-    <ACC_FERM>
+    "}"
 }
 
 void ProcMain() #ProcedureMain :
 {}
 {
     <PROCEDURE_MAIN>
-    <PAR_OUV> <PAR_FERM>
+    "(" ")"
 
     Corps()
 }
@@ -209,13 +192,13 @@ void ProcMain() #ProcedureMain :
 void Corps() :
 {}
 {
-    <ACC_OUV>
+    "{"
     (<EOL>)*
 
     DeclarationsVariables()
     BlocInst()
 
-    <ACC_FERM>
+    "}"
 }
 
 void FinLigne() :
@@ -236,12 +219,12 @@ void BlocInst() :
 void Bloc() #Bloc :
 {}
 {
-    <ACC_OUV>
+    "{"
     (<EOL>)*
 
     BlocInst()
 
-    <ACC_FERM>
+    "}"
 }
 
 // ============================================================
@@ -297,9 +280,9 @@ void Dimension() #Dimension :
     Token t;
 }
 {
-    <CROCHET_OUV>
+    "["
     t = <ENTIER>
-    <CROCHET_FERM>
+    "]"
 
     {
         jjtThis.jjtSetValue(t);
@@ -343,13 +326,13 @@ void DecGlobale() #Declaration :
 {
     (
         TypeSimple() nom = <ID>
-        [ <EGAL> Litteral() ]
+        [ "=" Litteral() ]
 
         |
 
         TypeTable() nom = <ID>
         [ Dimension() ]
-        [ <EGAL> TableauLitteral() ]
+        [ "=" TableauLitteral() ]
     )
 
     {
@@ -367,13 +350,13 @@ void DecConst() #Constante :
 
     (
         TypeSimple() nom = <ID>
-        <EGAL> Litteral()
+        "=" Litteral()
 
         |
 
         TypeTable() nom = <ID>
         [ Dimension() ]
-        <EGAL> TableauLitteral()
+        "=" TableauLitteral()
     )
 
     {
@@ -400,7 +383,7 @@ void Instruction() :
 void Affectation() #Affectation :
 {}
 {
-    <LET> Variable() <EGAL>
+    <LET> Variable() "="
 
     (
           Expression()
@@ -416,9 +399,9 @@ void Variable() #Variable :
     nom = <ID>
 
     [
-        <CROCHET_OUV>
+        "["
         ExpArith()
-        <CROCHET_FERM>
+        "]"
     ]
 
     {
@@ -431,18 +414,18 @@ void Variable() #Variable :
 void Affichage() #Affichage :
 {}
 {
-    <PRINT> <PAR_OUV>
+    <PRINT> "("
 
     [
-        LOOKAHEAD( <CHAINE> <VIRGULE> )
-        Chaine() <VIRGULE> [ Expression() ]
+        LOOKAHEAD( <CHAINE> "," )
+        Chaine() "," [ Expression() ]
 
         |
 
         Expression()
     ]
 
-    <PAR_FERM>
+    ")"
 }
 
 // ============================================================
@@ -500,12 +483,12 @@ void Comparaison() :
     ExpArith()
 
     [
-          <EGAL> ExpArith() #Egal(2)
-        | <DIFFERENT> ExpArith() #Different(2)
-        | <SUPERIEUR> ExpArith() #Superieur(2)
-        | <INFERIEUR> ExpArith() #Inferieur(2)
-        | <SUPERIEUR_EGAL> ExpArith() #SuperieurEgal(2)
-        | <INFERIEUR_EGAL> ExpArith() #InferieurEgal(2)
+          "=" ExpArith() #Egal(2)
+        | "!=" ExpArith() #Different(2)
+        | ">" ExpArith() #Superieur(2)
+        | "<" ExpArith() #Inferieur(2)
+        | ">=" ExpArith() #SuperieurEgal(2)
+        | "<=" ExpArith() #InferieurEgal(2)
     ]
 }
 
@@ -516,8 +499,8 @@ void ExpArith() :
     Terme()
 
     (
-          <PLUS> Terme() #Addition(2)
-        | <MOINS> Terme() #Soustraction(2)
+          "+" Terme() #Addition(2)
+        | "-" Terme() #Soustraction(2)
     )*
 }
 
@@ -527,16 +510,16 @@ void Terme() :
     Unitaire()
 
     (
-          <FOIS> Unitaire() #Multiplication(2)
-        | <DIV> Unitaire() #Division(2)
+          "*" Unitaire() #Multiplication(2)
+        | "/" Unitaire() #Division(2)
     )*
 }
 
 void Unitaire() :
 {}
 {
-      <MOINS> Element() #Negatif(1)
-    | <NOT> <PAR_OUV> Expression() <PAR_FERM> #Non(1)
+      "-" Element() #Negatif(1)
+    | <NOT> "(" Expression() ")" #Non(1)
     | Element()
 }
 
@@ -545,7 +528,7 @@ void Unitaire() :
 void Element() :
 {}
 {
-      <PAR_OUV> Expression() <PAR_FERM>
+      "(" Expression() ")"
     | Operande()
 }
 
@@ -605,7 +588,7 @@ void BooleenLitteral() #Valeur :
 void Litteral() :
 {}
 {
-      <MOINS> Nombre() #Negatif(1)
+      "-" Nombre() #Negatif(1)
     | Nombre()
     | Chaine()
     | BooleenLitteral()
@@ -619,17 +602,17 @@ void Litteral() :
 void TableauLitteral() #Tableau :
 {}
 {
-    <CROCHET_OUV>
+    "["
 
     [
         Litteral()
 
         (
-            <VIRGULE> Litteral()
+            "," Litteral()
         )*
     ]
 
-    <CROCHET_FERM>
+    "]"
 }
 
 // ============================================================
@@ -639,7 +622,7 @@ void TableauLitteral() #Tableau :
 void Condition() #Condition :
 {}
 {
-    <IF> <PAR_OUV> Expression() <PAR_FERM>
+    <IF> "(" Expression() ")"
     <ISTRUE>
     Bloc()
 
@@ -655,7 +638,7 @@ void Condition() #Condition :
 void BoucleWhile() #BoucleWhile :
 {}
 {
-    <WHILE> <PAR_OUV> Expression() <PAR_FERM>
+    <WHILE> "(" Expression() ")"
     <DO>
     Bloc()
 }
@@ -666,13 +649,13 @@ void BoucleFor() #BoucleFor :
     Token nom;
 }
 {
-    <FOR> <PAR_OUV>
+    <FOR> "("
 
-        <INTEGER> nom = <ID> <EGAL> ExpArith()
+        <INTEGER> nom = <ID> "=" ExpArith()
         <TO> ExpArith()
-        <POINT_VIRGULE> Pas()
+        ";" Pas()
 
-    <PAR_FERM>
+    ")"
     <DO>
     Bloc()
 
@@ -688,8 +671,8 @@ void Pas() #Pas :
 }
 {
     (
-          signe = <PLUS>
-        | signe = <MOINS>
+          signe = "+"
+        | signe = "-"
     )
 
     n = <ENTIER>
@@ -710,9 +693,9 @@ void ProcDef() #Procedure :
 {
     <PROCEDURE> nom = <ID>
 
-    <PAR_OUV>
+    "("
     ListeParams()
-    <PAR_FERM>
+    ")"
 
     Corps()
 
@@ -728,9 +711,9 @@ void FoncDef() #Fonction :
 {
     <FUNCTION> TypeSimple() nom = <ID>
 
-    <PAR_OUV>
+    "("
     ListeParams()
-    <PAR_FERM>
+    ")"
 
     Corps()
 
@@ -752,7 +735,7 @@ void ListeParams() #Parametres :
         Param()
 
         (
-            <VIRGULE> Param()
+            "," Param()
         )*
     ]
 }
@@ -776,9 +759,9 @@ void AppelProc() #Appel :
 {
     nom = <ID>
 
-    <PAR_OUV>
+    "("
     ListeArguments()
-    <PAR_FERM>
+    ")"
 
     {
         jjtThis.jjtSetValue(nom.image);
@@ -799,9 +782,9 @@ void AppelFonc() #Appel :
         | nom = <READ_BOOLEAN>
     )
 
-    <PAR_OUV>
+    "("
     ListeArguments()
-    <PAR_FERM>
+    ")"
 
     {
         jjtThis.jjtSetValue(nom.image);
@@ -815,7 +798,7 @@ void ListeArguments() #Arguments :
         Expression()
 
         (
-            <VIRGULE> Expression()
+            "," Expression()
         )*
     ]
 }
