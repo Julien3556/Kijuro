@@ -1,0 +1,461 @@
+/* ==========================================================
+ *  Algo.jjt  -  Grammaire du langage "Kijuro"
+ *
+ *  Compilation :
+ *      jjtree Algo.jjt
+ *      javacc Algo.jj
+ *      javac *.java
+ *
+ *  Execution :
+ *      java AlgoParser              (saisie au clavier, fin = Ctrl+D ou Ctrl+Z puis Entree)
+ *      java AlgoParser < test.txt   (depuis un fichier redirige)
+ *      java AlgoParser test.txt     (fichier passe en argument)
+ * ========================================================== */
+
+options {
+  STATIC = false;
+  NODE_DEFAULT_VOID = true;   // seuls les noeuds explicitement marques (#Nom) sont crees
+  MULTI = false;
+}
+
+PARSER_BEGIN(AlgoParser)
+
+import java.io.*;
+
+public class AlgoParser {
+
+  public static void main(String[] args) throws Exception {
+    InputStream in;
+    if (args.length > 0) {
+      in = new FileInputStream(args[0]);
+    } else {
+      System.out.println("=== Analyseur Kijuro ===");
+      System.out.println("Saisissez votre programme puis terminez avec Ctrl+Z puis Entree :");
+      in = System.in;
+    }
+
+    AlgoParser parser = new AlgoParser(in);
+    try {
+      SimpleNode root = parser.Algo();
+      System.out.println("\n>>> Syntaxe CORRECTE <<<\n");
+      System.out.println("Arbre syntaxique :");
+      dump(root, "");
+    } catch (ParseException e) {
+      System.out.println("\n>>> ERREUR SYNTAXIQUE <<<");
+      System.out.println(e.getMessage());
+    } catch (TokenMgrError e) {
+      System.out.println("\n>>> ERREUR LEXICALE <<<");
+      System.out.println(e.getMessage());
+    }
+  }
+
+  /** Affichage de l'arbre avec la valeur des feuilles (identifiants, nombres, operateurs...) */
+  static void dump(Node n, String indent) {
+    SimpleNode sn = (SimpleNode) n;
+    Object v = sn.jjtGetValue();
+    System.out.println(indent + sn.toString() + (v != null ? " [" + v + "]" : ""));
+    for (int i = 0; i < sn.jjtGetNumChildren(); i++) {
+      dump(sn.jjtGetChild(i), indent + "  ");
+    }
+  }
+}
+
+PARSER_END(AlgoParser)
+
+
+/* ==========================================================
+ *  ANALYSE LEXICALE
+ * ========================================================== */
+
+SKIP : { " " | "\t" | "\r" | "\n" }
+
+/* --- Mots-cles (declares AVANT ID pour avoir la priorite) --- */
+TOKEN : {
+    < ALGO      : "Algo" >
+  | < GLOBAL    : "GLOBAL_DECLARATION{" >
+  | < MAIN      : "PROCEDURE_MAIN()" >
+  | < CONSTANTE : "CONSTANTE" >
+  | < PROCEDURE : "PROCEDURE" >
+  | < FUNCTION  : "FUNCTION" >
+  | < RETURN    : "RETURN" >
+  | < LET       : "LET" >
+  | < PRINT     : "print" >
+  | < IF        : "IF" >
+  | < ISTRUE    : "ISTRUE" >
+  | < ELSE      : "ELSE" >
+  | < WHILE     : "WHILE" >
+  | < DO        : "DO" >
+  | < FOR       : "FOR" >
+  | < TO        : "TO" >
+  | < OR        : "OR" >
+  | < XOR       : "XOR" >
+  | < AND       : "AND" >
+  | < NOT       : "NOT(" >
+  | < TRUE      : "True" >
+  | < FALSE     : "False" >
+}
+
+/* --- Types --- */
+TOKEN : {
+    < T_INTEGER  : "INTEGER" >
+  | < T_FLOAT    : "FLOAT" >
+  | < T_STRING   : "STRING" >
+  | < T_BOOLEAN  : "BOOLEAN" >
+  | < T_TINTEGER : "TABLE_INTEGER" >
+  | < T_TFLOAT   : "TABLE_FLOAT" >
+  | < T_TSTRING  : "TABLE_STRING" >
+  | < T_TBOOLEAN : "TABLE_BOOLEAN" >
+}
+
+/* --- Litteraux et identifiants --- */
+TOKEN : {
+    < FLOTTANT   : (<DIGIT>)+ "." (<DIGIT>)+ >
+  | < ENTIER     : (<DIGIT>)+ >
+  | < STRING_LIT : "\"" (~["\"", "\n", "\r"])+ "\"" >
+  | < ID         : <LETTER> (<LETTER> | <DIGIT> | "_")* >
+  | < #LETTER    : ["a"-"z", "A"-"Z"] >
+  | < #DIGIT     : ["0"-"9"] >
+}
+
+
+/* ==========================================================
+ *  STRUCTURE GLOBALE
+ * ========================================================== */
+
+/* Algo -> 'Algo' ID [GlobalDec] (ProcDef | FoncDef)* ProcMain */
+SimpleNode Algo() #Algo : {}
+{
+  <ALGO> Id()
+  [ GlobalDec() ]
+  ( ProcDef() | FoncDef() )*
+  ProcMain()
+  <EOF>
+  { return jjtThis; }
+}
+
+/* GlobalDec -> 'GLOBAL_DECLARATION{' (DecConst | DecVariable)* '}' */
+void GlobalDec() #GlobalDec : {}
+{
+  <GLOBAL> ( DecConst() | DecVariable() )* "}"
+}
+
+/* DecConst -> 'CONSTANTE' ( TypeSimple ID '=' (Nombre|String|Booleen)
+ *                         | TypeTable ID ['[' Entier ']'] '=' TableauLitteral ) */
+void DecConst() #DecConst : {}
+{
+  <CONSTANTE>
+  (
+      TypeSimple() Id() "=" ( Nombre() | StringLit() | BoolLit() )
+    | TypeTable() Id() [ "[" Entier() "]" ] "=" TableauLitteral()
+  )
+}
+
+/* DecVariable -> TypeSimple ID ['=' (...)] | TypeTable ID ['[' Entier ']'] ['=' TableauLitteral] */
+void DecVariable() #DecVariable : {}
+{
+  (
+      TypeSimple() Id() [ "=" ( Nombre() | StringLit() | BoolLit() ) ]
+    | TypeTable() Id() [ "[" Entier() "]" ] [ "=" TableauLitteral() ]
+  )
+}
+
+/* TableauLitteral -> '[' ']' | '[' Entier (',' Entier)* ']' | ... */
+void TableauLitteral() #TableauLitteral : {}
+{
+  "["
+  [
+      Entier()    ( "," Entier()    )*
+    | Flottant()  ( "," Flottant()  )*
+    | StringLit() ( "," StringLit() )*
+    | BoolLit()   ( "," BoolLit()   )*
+  ]
+  "]"
+}
+
+/* ProcMain -> 'PROCEDURE_MAIN()' '{' DeclarationsVariables BlocInst '}' */
+void ProcMain() #ProcMain : {}
+{
+  <MAIN> "{" DeclarationsVariables() BlocInst() "}"
+}
+
+
+/* ==========================================================
+ *  DECLARATIONS / TYPES
+ * ========================================================== */
+
+/* DeclarationsVariables -> (TypeVariable ID ['[' Entier ']'])* */
+void DeclarationsVariables() #Declarations : {}
+{
+  ( VarDecl() )*
+}
+
+void VarDecl() #VarDecl : {}
+{
+  TypeVariable() Id() [ "[" Entier() "]" ]
+}
+
+void TypeVariable() : {}
+{
+  TypeSimple() | TypeTable()
+}
+
+void TypeSimple() #TypeSimple : { Token t; }
+{
+  ( t=<T_INTEGER> | t=<T_FLOAT> | t=<T_STRING> | t=<T_BOOLEAN> )
+  { jjtThis.jjtSetValue(t.image); }
+}
+
+void TypeTable() #TypeTable : { Token t; }
+{
+  ( t=<T_TINTEGER> | t=<T_TFLOAT> | t=<T_TSTRING> | t=<T_TBOOLEAN> )
+  { jjtThis.jjtSetValue(t.image); }
+}
+
+/* --- Feuilles --- */
+void Id() #Id : { Token t; }
+{
+  t=<ID> { jjtThis.jjtSetValue(t.image); }
+}
+
+void Entier() #Entier : { Token t; }
+{
+  t=<ENTIER> { jjtThis.jjtSetValue(t.image); }
+}
+
+void Flottant() #Flottant : { Token t; }
+{
+  t=<FLOTTANT> { jjtThis.jjtSetValue(t.image); }
+}
+
+void Nombre() : {}
+{
+  Flottant() | Entier()
+}
+
+void StringLit() #String : { Token t; }
+{
+  t=<STRING_LIT> { jjtThis.jjtSetValue(t.image); }
+}
+
+void BoolLit() #Booleen : { Token t; }
+{
+  ( t=<TRUE> | t=<FALSE> ) { jjtThis.jjtSetValue(t.image); }
+}
+
+
+/* ==========================================================
+ *  PROCEDURES ET FONCTIONS
+ * ========================================================== */
+
+/* ProcDef -> 'PROCEDURE' ID '(' [ListeParams] ')' '{' DeclarationsVariables BlocInst '}' */
+void ProcDef() #ProcDef : {}
+{
+  <PROCEDURE> Id() "(" [ ListeParams() ] ")"
+  "{" DeclarationsVariables() BlocInst() "}"
+}
+
+/* FoncDef -> 'FUNCTION' TypeSimple ID '(' [ListeParams] ')' '{' DeclarationsVariables BlocInst Retour '}' */
+void FoncDef() #FoncDef : {}
+{
+  <FUNCTION> TypeSimple() Id() "(" [ ListeParams() ] ")"
+  "{" DeclarationsVariables() BlocInst() Retour() "}"
+}
+
+/* Retour -> 'RETURN' Expression */
+void Retour() #Retour : {}
+{
+  <RETURN> Expression()
+}
+
+/* ListeParams -> Param (',' Param)* */
+void ListeParams() #ListeParams : {}
+{
+  Param() ( "," Param() )*
+}
+
+/* Param -> TypeVariable ID */
+void Param() #Param : {}
+{
+  TypeVariable() Id()
+}
+
+/* AppelProc -> ID '(' [ListeArguments] ')' */
+void AppelProc() #AppelProc : {}
+{
+  Id() "(" [ ListeArguments() ] ")"
+}
+
+/* AppelFonc -> ID '(' [ListeArguments] ')' */
+void AppelFonc() #AppelFonc : {}
+{
+  Id() "(" [ ListeArguments() ] ")"
+}
+
+/* ListeArguments -> ID (',' Variable)* */
+void ListeArguments() #ListeArguments : {}
+{
+  Id() ( "," Variable() )*
+}
+
+
+/* ==========================================================
+ *  INSTRUCTIONS
+ * ========================================================== */
+
+/* BlocInst -> Instruction* */
+void BlocInst() #BlocInst : {}
+{
+  ( Instruction() )*
+}
+
+/* Instruction -> Affectation | Condition | BoucleWhile | BoucleFor | AppelProc | Affichage */
+void Instruction() : {}
+{
+    Affectation()
+  | Condition()
+  | BoucleWhile()
+  | BoucleFor()
+  | AppelProc()
+  | Affichage()
+}
+
+/* Affectation -> 'LET' Variable '=' (Expression | TableauLitteral) */
+void Affectation() #Affectation : {}
+{
+  <LET> Variable() "=" ( Expression() | TableauLitteral() )
+}
+
+/* Variable -> ID ['[' ExpArith ']'] */
+void Variable() #Variable : {}
+{
+  Id() [ "[" ExpArith() "]" ]
+}
+
+/* Affichage -> 'print' '(' [String ','] [Expression] ')' */
+void Affichage() #Affichage : {}
+{
+  <PRINT> "(" [ LOOKAHEAD(2) StringLit() "," ] [ Expression() ] ")"
+}
+
+/* Condition -> 'IF' '(' ExpBool ')' 'ISTRUE' '{' BlocInst '}' ['ELSE' '{' BlocInst '}'] */
+void Condition() #Condition : {}
+{
+  <IF> "(" ExpBool() ")" <ISTRUE> "{" BlocInst() "}"
+  [ ( <ELSE> "{" BlocInst() "}" ) #Else ]
+}
+
+/* BoucleWhile -> 'WHILE' '(' ExpBool ')' 'DO' '{' BlocInst '}' */
+void BoucleWhile() #BoucleWhile : {}
+{
+  <WHILE> "(" ExpBool() ")" <DO> "{" BlocInst() "}"
+}
+
+/* BoucleFor -> 'FOR' '(' 'INTEGER' ID ';' 'LET' ID '=' ExpArith 'TO' ExpArith ';' Pas ')' 'DO' '{' BlocInst '}' */
+void BoucleFor() #BoucleFor : {}
+{
+  <FOR> "(" <T_INTEGER> Id() ";"
+        <LET> Id() "=" ExpArith() <TO> ExpArith() ";"
+        Pas() ")"
+  <DO> "{" BlocInst() "}"
+}
+
+/* Pas -> ('+' | '-') Entier */
+void Pas() #Pas : { Token t; }
+{
+  ( t="+" | t="-" ) Entier() { jjtThis.jjtSetValue(t.image); }
+}
+
+
+/* ==========================================================
+ *  EXPRESSIONS ARITHMETIQUES  (recursion gauche supprimee -> boucles)
+ * ========================================================== */
+
+/* Expression -> ExpArith | ExpBool
+ * (ExpBool englobe ExpArith via ElementB, on parse donc directement ExpBool) */
+void Expression() : {}
+{
+  ExpBool()
+}
+
+/* ExpArith -> ExpArith '+' Terme | ExpArith '-' Terme | Terme */
+void ExpArith() : {}
+{
+  Terme() ( "+" Terme() #Add(2) | "-" Terme() #Sub(2) )*
+}
+
+/* Terme -> Terme '*' Unitaire | Terme '/' Unitaire | Unitaire */
+void Terme() : {}
+{
+  Unitaire() ( "*" Unitaire() #Mul(2) | "/" Unitaire() #Div(2) )*
+}
+
+/* Unitaire -> '-' Element | Element */
+void Unitaire() : {}
+{
+    ( "-" Element() ) #Neg(1)
+  | Element()
+}
+
+/* Element -> '(' ExpArith ')' | Operande
+ * (on accepte '(' ExpBool ')' pour pouvoir parenthéser aussi les expressions booléennes) */
+void Element() : {}
+{
+    "(" ExpBool() ")"
+  | Operande()
+}
+
+/* Operande -> Variable | AppelFonc | Nombre | String   (+ litteraux booleens) */
+void Operande() : {}
+{
+    LOOKAHEAD(2) AppelFonc()
+  | Variable()
+  | Nombre()
+  | StringLit()
+  | BoolLit()
+}
+
+
+/* ==========================================================
+ *  EXPRESSIONS BOOLEENNES
+ * ========================================================== */
+
+/* ExpBool -> TermeXor ('OR' TermeXor)* */
+void ExpBool() : {}
+{
+  TermeXor() ( <OR> TermeXor() #Or(2) )*
+}
+
+/* TermeXor -> TermeB ('XOR' TermeB)* */
+void TermeXor() : {}
+{
+  TermeB() ( <XOR> TermeB() #Xor(2) )*
+}
+
+/* TermeB -> UnitB ('AND' UnitB)* */
+void TermeB() : {}
+{
+  UnitB() ( <AND> UnitB() #And(2) )*
+}
+
+/* UnitB -> 'NOT(' ElementB ')' | ElementB */
+void UnitB() : {}
+{
+    ( <NOT> ElementB() ")" ) #Not(1)
+  | ElementB()
+}
+
+/* ElementB -> BooleenLitteral | '(' ExpBool ')' | Variable | AppelFonc | Comparaison
+ * Comparaison -> ExpArith Op ExpArith | ExpBool Op ExpBool
+ * Factorisation LL(k) : un ElementB est une ExpArith eventuellement suivie
+ * d'un operateur de comparaison et d'une seconde ExpArith. */
+void ElementB() : {}
+{
+  ExpArith() [ ( OpComp() ExpArith() ) #Comparaison(3) ]
+}
+
+/* OperateurDeComparaison -> '=' | '>' | '<' | '>=' | '<=' | '!=' */
+void OpComp() #OpComp : { Token t; }
+{
+  ( t="=" | t=">" | t="<" | t=">=" | t="<=" | t="!=" )
+  { jjtThis.jjtSetValue(t.image); }
+}

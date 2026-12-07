@@ -1,0 +1,64 @@
+Algo Test
+
+GLOBAL_DECLARATION{
+    CONSTANTE FLOAT PI = 3.14
+    STRING string_globale
+}
+
+FUNCTION BOOLEAN test_superieur(INTEGER a, INTEGER b){
+    BOOLEAN c
+    IF (a > b) ISTRUE{
+        LET c = True
+    } ELSE{
+        LET c = False
+    }
+    RETURN c
+}
+
+FUNCTION BOOLEAN test_appel_fonction(INTEGER a, INTEGER b){
+    BOOLEAN res
+    IF (test_superieur(a, b)) ISTRUE{
+        LET res = True
+    } ELSE{
+        LET res = False
+    }
+    RETURN res
+}
+
+PROCEDURE test_procedure(STRING s){
+    LET string_globale = s
+}
+
+PROCEDURE_MAIN() {
+    INTEGER x1
+    INTEGER x2
+    FLOAT y1
+    FLOAT y2
+    STRING a
+    STRING b
+    BOOLEAN test1
+    BOOLEAN test2
+
+    LET x1 = 1
+    LET x2 = 2
+    LET y1 = 3.2
+    LET y2 = 2.2
+    LET a = "Bonjour"
+    LET b = "A"
+    LET test1 = True
+    LET test2 = False
+
+    LET x1 = x1 + x2
+    LET y1 = y1 + y2
+    print(test_superieur(x1, x2))
+    test_procedure(a)
+    IF (test1 = test2) ISTRUE{
+        print("True")
+    } ELSE{
+        print("False")
+    }
+
+    WHILE (x1 < 5) DO{
+        LET x1 = x1 + 1
+    }
+}
