@@ -1,0 +1,506 @@
+options {
+    MULTI = true;
+    NODE_DEFAULT_VOID = true;
+}
+
+PARSER_BEGIN(KijuroParser)
+
+import java.io.FileInputStream;
+import java.util.ArrayList;
+import java.util.List;
+
+public class KijuroParser {
+    public static void main(String[] args) {
+        try {
+            if (args.length == 0) {
+                System.out.println("Usage : java KijuroParser <fichier.kijuro>");
+                return;
+            }
+            FileInputStream fichier = new FileInputStream(args[0]);
+            KijuroParser parser = new KijuroParser(fichier);
+            
+            SimpleNode racine = parser.Algo();
+            
+            System.out.println("=== Exécution de Kijuro (JJTree) ===");
+            racine.executer();
+            System.out.println("=== Fin de l'exécution ===");
+            
+        } catch (Exception e) {
+            System.err.println(e.getMessage());
+            e.printStackTrace();
+        }
+    }
+}
+
+PARSER_END(KijuroParser)
+
+SKIP : {
+    " " | "\t" | "\n" | "\r"
+  | < "//" (~["\n", "\r"])* ("\n" | "\r" | "\r\n")? >
+}
+
+TOKEN : {
+    < ALGO          : "Algo" >
+  | < GLOBAL_DEC    : "GLOBAL_DECLARATION{" >
+  | < CONSTANTE     : "CONSTANTE" >
+  | < PROC_MAIN     : "PROCEDURE_MAIN()" >
+  | < PROCEDURE     : "PROCEDURE" >
+  | < FUNCTION      : "FUNCTION" >
+  | < RETURN        : "RETURN" >
+  | < LET           : "LET" >
+  | < PRINT         : "print" >
+  
+  | < IF            : "IF" >
+  | < ISTRUE        : "ISTRUE" >
+  | < ELSE          : "ELSE" >
+  | < WHILE         : "WHILE" >
+  | < FOR           : "FOR" >
+  | < TO            : "TO" >
+  | < DO            : "DO" >
+
+  | < INTEGER       : "INTEGER" >
+  | < FLOAT         : "FLOAT" >
+  | < STRING_TYPE   : "STRING" >
+  | < BOOLEAN       : "BOOLEAN" >
+  | < TABLE_INTEGER : "TABLE_INTEGER" >
+  | < TABLE_FLOAT   : "TABLE_FLOAT" >
+  | < TABLE_STRING  : "TABLE_STRING" >
+  | < TABLE_BOOLEAN : "TABLE_BOOLEAN" >
+
+  | < TRUE          : "True" >
+  | < FALSE         : "False" >
+  | < OR            : "OR" >
+  | < XOR           : "XOR" >
+  | < AND           : "AND" >
+  | < NOT_PAR       : "NOT(" >
+
+  | < ACC_OUV       : "{" >
+  | < ACC_FERM      : "}" >
+  | < PAR_OUV       : "(" >
+  | < PAR_FERM      : ")" >
+  | < CROCH_OUV     : "[" >
+  | < CROCH_FERM    : "]" >
+  | < VIRGULE       : "," >
+  | < POINT_VIRG    : ";" >
+
+  | < SUP_EGAL      : ">=" >
+  | < INF_EGAL      : "<=" >
+  | < DIFF          : "!=" >
+  | < EGAL          : "=" >
+  | < SUP           : ">" >
+  | < INF           : "<" >
+
+  | < PLUS          : "+" >
+  | < MOINS         : "-" >
+  | < MULT          : "*" >
+  | < DIV           : "/" >
+
+  | < FLOTTANT      : (["0"-"9"])+ "." (["0"-"9"])+ >
+  | < ENTIER        : (["0"-"9"])+ >
+  | < STRING        : "\"" (~["\""])* "\"" >
+  | < ID            : ["a"-"z", "A"-"Z"] (["a"-"z", "A"-"Z", "0"-"9", "_"])* >
+}
+
+// --- STRUCTURE DU PROGRAMME ---
+
+SimpleNode Algo() #Algo :
+{}
+{
+    <ALGO> <ID>
+    ( GlobalDec() )?
+    ( ProcDef() | FoncDef() )*
+    ProcMain()
+    <EOF>
+    { return jjtThis; }
+}
+
+void GlobalDec() :
+{}
+{
+    <GLOBAL_DEC> ( DecConst() | DecVariable() )* <ACC_FERM>
+}
+
+void DecConst() :
+{ Token tType, tId; Object val; }
+{
+    <CONSTANTE>
+    (
+        tType = TypeSimple() tId = <ID> <EGAL> val = ValeurSimple()
+        { GestionnaireMemoire.declarerGlobale(tType.image, tId.image, val, true); }
+      |
+        tType = TypeTable() tId = <ID> ( <CROCH_OUV> <ENTIER> <CROCH_FERM> )? <EGAL> val = TableauLitteralValeur()
+        { GestionnaireMemoire.declarerGlobale(tType.image, tId.image, val, true); }
+    )
+}
+
+void DecVariable() :
+{ Token tType, tId, tTaille = null; Object val = null; }
+{
+    tType = TypeSimple() tId = <ID> ( <EGAL> val = ValeurSimple() )?
+    { GestionnaireMemoire.declarerGlobale(tType.image, tId.image, val, false); }
+  |
+    tType = TypeTable() tId = <ID> ( <CROCH_OUV> tTaille = <ENTIER> <CROCH_FERM> )? ( <EGAL> val = TableauLitteralValeur() )?
+    {
+        if (val == null && tTaille != null) {
+            val = GestionnaireMemoire.creerTableauVide(tType.image, Integer.parseInt(tTaille.image));
+        }
+        GestionnaireMemoire.declarerGlobale(tType.image, tId.image, val, false);
+    }
+}
+
+List DeclarationsVariablesListe() :
+{
+    List liste = new ArrayList();
+    Token tType, tId, tTaille;
+}
+{
+    (
+        { tTaille = null; }
+        tType = TypeVariable() tId = <ID> ( <CROCH_OUV> tTaille = <ENTIER> <CROCH_FERM> )?
+        {
+            liste.add(new String[]{ tType.image, tId.image, (tTaille != null) ? tTaille.image : null });
+        }
+    )*
+    { return liste; }
+}
+
+void ProcDef() :
+{
+    Token tId;
+    List typesParams = new ArrayList();
+    List nomsParams = new ArrayList();
+    List varsLocales;
+    SimpleNode corps;
+}
+{
+    <PROCEDURE> tId = <ID> <PAR_OUV> ( ListeParams(typesParams, nomsParams) )? <PAR_FERM>
+    <ACC_OUV>
+    varsLocales = DeclarationsVariablesListe()
+    corps = BlocInst() { jjtree.popNode(); }
+    <ACC_FERM>
+    {
+        GestionnaireMemoire.enregistrerSousProgramme(
+            new GestionnaireMemoire.SousProgramme(tId.image, false, typesParams, nomsParams, varsLocales, corps, null)
+        );
+    }
+}
+
+void FoncDef() :
+{
+    Token tType, tId;
+    List typesParams = new ArrayList();
+    List nomsParams = new ArrayList();
+    List varsLocales;
+    SimpleNode corps;
+    SimpleNode retour;
+}
+{
+    <FUNCTION> tType = TypeSimple() tId = <ID> <PAR_OUV> ( ListeParams(typesParams, nomsParams) )? <PAR_FERM>
+    <ACC_OUV>
+    varsLocales = DeclarationsVariablesListe()
+    corps = BlocInst() { jjtree.popNode(); }
+    <RETURN> retour = Expression() { jjtree.popNode(); }
+    <ACC_FERM>
+    {
+        GestionnaireMemoire.enregistrerSousProgramme(
+            new GestionnaireMemoire.SousProgramme(tId.image, true, typesParams, nomsParams, varsLocales, corps, retour)
+        );
+    }
+}
+
+void ListeParams(List types, List noms) :
+{}
+{
+    Param(types, noms) ( <VIRGULE> Param(types, noms) )*
+}
+
+void Param(List types, List noms) :
+{ Token tType, tId; }
+{
+    tType = TypeVariable() tId = <ID>
+    {
+        types.add(tType.image);
+        noms.add(tId.image);
+    }
+}
+
+void ProcMain() :
+{ List varsLocales; }
+{
+    <PROC_MAIN> <ACC_OUV>
+    varsLocales = DeclarationsVariablesListe()
+    {
+        for (int i = 0; i < varsLocales.size(); i++) {
+            String[] v = (String[]) varsLocales.get(i);
+            Object initVal = (v[2] != null) ? GestionnaireMemoire.creerTableauVide(v[0], Integer.parseInt(v[2])) : null;
+            GestionnaireMemoire.declarerGlobale(v[0], v[1], initVal, false);
+        }
+    }
+    BlocInst()
+    <ACC_FERM>
+}
+
+SimpleNode BlocInst() #Bloc :
+{}
+{
+    ( Instruction() )*
+    { return jjtThis; }
+}
+
+void Instruction() :
+{}
+{
+    Affectation()
+  | Condition()
+  | BoucleWhile()
+  | BoucleFor()
+  | AppelProc()
+  | Affichage()
+}
+
+// --- INSTRUCTIONS (Nœuds AST) ---
+
+void Affectation() #Affectation :
+{ Token tId; }
+{
+    <LET> tId = <ID>
+    { jjtThis.nomVar = tId.image; }
+    ( <CROCH_OUV> ExpArith() <CROCH_FERM> { jjtThis.avecIndex = true; } )?
+    <EGAL>
+    ( Expression() | TableauLitteral() )
+}
+
+void Condition() #Condition :
+{}
+{
+    <IF> <PAR_OUV> ExpBool() <PAR_FERM> <ISTRUE>
+    <ACC_OUV> BlocInst() <ACC_FERM>
+    (
+        <ELSE> <ACC_OUV> BlocInst() <ACC_FERM>
+    )?
+}
+
+void BoucleWhile() #BoucleWhile :
+{}
+{
+    <WHILE> <PAR_OUV> ExpBool() <PAR_FERM> <DO>
+    <ACC_OUV> BlocInst() <ACC_FERM>
+}
+
+void BoucleFor() #BoucleFor :
+{ Token tId1, tId2; int pas; }
+{
+    <FOR> <PAR_OUV> <INTEGER> tId1 = <ID> <POINT_VIRG> <LET> tId2 = <ID> <EGAL> ExpArith() <TO> ExpArith() <POINT_VIRG> pas = Pas() <PAR_FERM> <DO>
+    <ACC_OUV> BlocInst() <ACC_FERM>
+    {
+        if (!tId1.image.equals(tId2.image)) {
+            throw new ParseException("Erreur boucle FOR : la variable déclarée (" + tId1.image + ") et initialisée (" + tId2.image + ") doivent être identiques !");
+        }
+        jjtThis.nomVar = tId1.image;
+        jjtThis.pas = pas;
+    }
+}
+
+int Pas() :
+{ Token signe, valeur; }
+{
+    ( signe = <PLUS> | signe = <MOINS> ) valeur = <ENTIER>
+    {
+        int v = Integer.parseInt(valeur.image);
+        return signe.image.equals("-") ? -v : v;
+    }
+}
+
+void AppelProc() #AppelSousProgramme :
+{ Token tId; }
+{
+    tId = <ID> <PAR_OUV> ( ListeArguments() )? <PAR_FERM>
+    { jjtThis.nom = tId.image; }
+}
+
+void AppelFonc() #AppelSousProgramme :
+{ Token tId; }
+{
+    tId = <ID> <PAR_OUV> ( ListeArguments() )? <PAR_FERM>
+    { jjtThis.nom = tId.image; }
+}
+
+void ListeArguments() :
+{}
+{
+    Expression() ( <VIRGULE> Expression() )*
+}
+
+void Affichage() #Affichage :
+{ Token tStr = null; }
+{
+    <PRINT> <PAR_OUV>
+    (
+        LOOKAHEAD(2) tStr = <STRING> <VIRGULE> ( Expression() )?
+      | Expression()
+    )?
+    <PAR_FERM>
+    {
+        if (tStr != null) {
+            jjtThis.prefixe = tStr.image.substring(1, tStr.image.length() - 1);
+        }
+    }
+}
+
+// --- EXPRESSIONS (Nœuds AST) ---
+
+SimpleNode Expression() :
+{ SimpleNode e; }
+{
+    e = ExpBool() { return e; }
+}
+
+SimpleNode ExpBool() :
+{}
+{
+    (
+        TermeXor() ( <OR> TermeXor() { jjtThis.op = "OR"; } #OperationBinaire(2) )*
+    )
+    { return (SimpleNode) jjtree.peekNode(); }
+}
+
+void TermeXor() :
+{}
+{
+    TermeB() ( <XOR> TermeB() { jjtThis.op = "XOR"; } #OperationBinaire(2) )*
+}
+
+void TermeB() :
+{}
+{
+    UnitB() ( <AND> UnitB() { jjtThis.op = "AND"; } #OperationBinaire(2) )*
+}
+
+void UnitB() :
+{}
+{
+    ( <NOT_PAR> ElementB() <PAR_FERM> ) #NonLogique(1)
+  | ElementB()
+}
+
+void ElementB() :
+{ Token op; }
+{
+    <TRUE>  { jjtThis.valeur = true; }  #Litteral
+  | <FALSE> { jjtThis.valeur = false; } #Litteral
+  | LOOKAHEAD(<PAR_OUV> ExpBool() <PAR_FERM>) <PAR_OUV> ExpBool() <PAR_FERM>
+  | ExpArith()
+    (
+        op = OperateurDeComparaison() ExpArith()
+        { jjtThis.op = op.image; } #OperationBinaire(2)
+    )?
+}
+
+Token OperateurDeComparaison() :
+{ Token t; }
+{
+    ( t = <EGAL> | t = <SUP> | t = <INF> | t = <SUP_EGAL> | t = <INF_EGAL> | t = <DIFF> )
+    { return t; }
+}
+
+void ExpArith() :
+{ Token op; }
+{
+    Terme()
+    (
+        ( op = <PLUS> | op = <MOINS> ) Terme()
+        { jjtThis.op = op.image; } #OperationBinaire(2)
+    )*
+}
+
+void Terme() :
+{ Token op; }
+{
+    Unitaire()
+    (
+        ( op = <MULT> | op = <DIV> ) Unitaire()
+        { jjtThis.op = op.image; } #OperationBinaire(2)
+    )*
+}
+
+void Unitaire() :
+{}
+{
+    ( <MOINS> Element() ) #MoinsUnaire(1)
+  | Element()
+}
+
+void Element() :
+{}
+{
+    <PAR_OUV> ExpArith() <PAR_FERM>
+  | Operande()
+}
+
+void Operande() :
+{ Token t; }
+{
+    LOOKAHEAD(2) AppelFonc()
+  | (
+        t = <ID> { jjtThis.nom = t.image; }
+        ( <CROCH_OUV> ExpArith() <CROCH_FERM> { jjtThis.avecIndex = true; } )?
+    ) #VarExpr
+  | t = <ENTIER>   { jjtThis.valeur = Integer.parseInt(t.image); } #Litteral
+  | t = <FLOTTANT> { jjtThis.valeur = Double.parseDouble(t.image); } #Litteral
+  | t = <STRING>   { jjtThis.valeur = t.image.substring(1, t.image.length() - 1); } #Litteral
+}
+
+// --- TYPES ET LITTÉRAUX ---
+
+Token TypeVariable() :
+{ Token t; }
+{
+    ( t = TypeSimple() | t = TypeTable() ) { return t; }
+}
+
+Token TypeSimple() :
+{ Token t; }
+{
+    ( t = <INTEGER> | t = <FLOAT> | t = <STRING_TYPE> | t = <BOOLEAN> ) { return t; }
+}
+
+Token TypeTable() :
+{ Token t; }
+{
+    ( t = <TABLE_INTEGER> | t = <TABLE_FLOAT> | t = <TABLE_STRING> | t = <TABLE_BOOLEAN> ) { return t; }
+}
+
+Object ValeurSimple() :
+{ Token t; }
+{
+    t = <ENTIER>   { return Integer.parseInt(t.image); }
+  | t = <FLOTTANT> { return Double.parseDouble(t.image); }
+  | t = <STRING>   { return t.image.substring(1, t.image.length() - 1); }
+  | <TRUE>         { return true; }
+  | <FALSE>        { return false; }
+}
+
+List TableauLitteralValeur() :
+{
+    List liste = new ArrayList();
+    Object v;
+}
+{
+    <CROCH_OUV>
+    (
+        v = ValeurSimple() { liste.add(v); }
+        ( <VIRGULE> v = ValeurSimple() { liste.add(v); } )*
+    )?
+    <CROCH_FERM>
+    { return liste; }
+}
+
+void TableauLitteral() #TableauExpr :
+{}
+{
+    <CROCH_OUV>
+    (
+        Expression() ( <VIRGULE> Expression() )*
+    )?
+    <CROCH_FERM>
+}

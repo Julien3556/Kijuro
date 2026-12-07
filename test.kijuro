@@ -1,0 +1,41 @@
+Algo DemoJJTree
+
+GLOBAL_DECLARATION{
+    CONSTANTE INTEGER MAX = 5
+    INTEGER resultat = 0
+}
+
+FUNCTION INTEGER factorielle(INTEGER n) {
+    INTEGER res
+    LET res = 1
+    FOR (INTEGER i ; LET i = 1 TO n ; +1) DO {
+        LET res = res * i
+    }
+    RETURN res
+}
+
+PROCEDURE afficherTableau(TABLE_INTEGER t, INTEGER taille) {
+    FOR (INTEGER k ; LET k = 0 TO taille - 1 ; +1) DO {
+        print("Case : ", t[k])
+    }
+}
+
+PROCEDURE_MAIN() {
+    INTEGER x
+    TABLE_INTEGER tab[3]
+    LET tab = [10, 20, 30]
+    LET tab[1] = 99
+
+    LET x = "bonjour"
+
+    afficherTableau(tab, 3)
+
+    LET resultat = factorielle(MAX)
+    print("Factorielle de 5 = ", resultat)
+
+    IF (resultat > 100 AND NOT(False)) ISTRUE {
+        print("Condition validee !")
+    } ELSE {
+        print("Condition fausse")
+    }
+}
