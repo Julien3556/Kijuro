@@ -4,9 +4,12 @@ GLOBAL_DECLARATION{
 }
 PROCEDURE_MAIN() {
   INTEGER x
+  INTEGER y
   LET x = 3
-  LET MAX = 4
 
-  IF x==5:
-   print("Coucou")
+  IF (x==3) ISTRUE{
+    LET y = 29
+  } ELSE{
+    LET y = 42
+  }
 }

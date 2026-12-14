@@ -1,0 +1,16 @@
+Algo Test
+GLOBAL_DECLARATION{
+  CONSTANTE INTEGER MAX = 5
+}
+PROCEDURE_MAIN() {
+  INTEGER x
+  INTEGER y
+  INTEGER z
+  LET x = 3 
+  LET y = 4
+  LET z = 1 @ 1
+
+  print(x)
+  print(y)
+  print(z)
+}
