@@ -7,6 +7,6 @@ PROCEDURE_MAIN() {
   LET x = 3
   LET MAX = 4
 
-  if x==5:
+  IF x==5:
    print("Coucou")
 }

@@ -136,7 +136,6 @@ void Programme() #Programme :
     ]
 
     (
-        LOOKAHEAD( <PROCEDURE> <ID> | <FUNCTION> )
 
         (
               ProcDef()
