@@ -527,7 +527,7 @@ void Operande() :
     | BooleenLitteral()
 }
 
-void Nombre() :
+void Nombre() #Nombre :
 {
     Token t;
 }
@@ -542,7 +542,7 @@ void Nombre() :
     }
 }
 
-void Chaine() :
+void Chaine() #Chaine:
 {
     Token t;
 }
@@ -554,7 +554,7 @@ void Chaine() :
     }
 }
 
-void BooleenLitteral() :
+void BooleenLitteral() #Valeur:
 {
     Token t;
 }
@@ -628,7 +628,7 @@ void BoucleWhile() :
 }
 
 
-void BoucleFor() :
+void BoucleFor() #BoucleFor:
 {
     Token nom;
 }
@@ -648,7 +648,7 @@ void BoucleFor() :
     }
 }
 
-void Pas() :
+void Pas() #Pas:
 {
     Token signe;
     Token n;
@@ -670,7 +670,7 @@ void Pas() :
 // 8. FONCTIONS ET PROCEDURES
 // ============================================================
 
-void ProcDef() :
+void ProcDef() #Procedure:
 {
     Token nom;
 }
@@ -688,7 +688,7 @@ void ProcDef() :
     }
 }
 
-void FoncDef() :
+void FoncDef() #Fonction:
 {
     Token nom;
 }
@@ -724,7 +724,7 @@ void ListeParams() :
     ]
 }
 
-void Param() :
+void Param() #Parametre:
 {
     Token nom;
 }
@@ -736,7 +736,7 @@ void Param() :
     }
 }
 
-void AppelProc() :
+void AppelProc() #Appel :
 {
     Token nom;
 }
@@ -752,7 +752,7 @@ void AppelProc() :
     }
 }
 
-void AppelFonc() :
+void AppelFonc() #Appel:
 {
     Token nom;
 }
