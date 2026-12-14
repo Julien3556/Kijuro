@@ -1,7 +1,3 @@
-// Kijuro - grammaire JavaCC / JJTree 7
-// Analyse lexicale, analyse syntaxique et construction de l'AST.
-// Aucune evaluation ni verification des types a ce stade.
-
 options {
     STATIC = false;
     MULTI = true;
@@ -40,9 +36,7 @@ public class Kijuro {
 
 PARSER_END(Kijuro)
 
-// ============================================================
 // 1. ANALYSE LEXICALE
-// ============================================================
 
 // Les fins de ligne restent des tokens : elles terminent les instructions.
 SKIP :
@@ -103,14 +97,12 @@ TOKEN :
     // directement dans les productions syntaxiques).
     | < EOL : "\r\n" | "\n" | "\r" >
 
-    // Litteraux : le signe moins est traite par la grammaire.
     | < TRUE : "True" >
     | < FALSE : "False" >
     | < FLOTTANT : (["0"-"9"])+ "." (["0"-"9"])+ >
     | < ENTIER : (["0"-"9"])+ >
     | < CHAINE : "\"" (~["\"", "\r", "\n"])* "\"" >
 
-    // Les mots-cles sont avant ID pour les conflits de meme longueur.
     | < ID : ["a"-"z", "A"-"Z"]
              (["a"-"z", "A"-"Z", "0"-"9", "_"])* >
 }
@@ -409,8 +401,6 @@ void Variable() #Variable :
     }
 }
 
-// print(), print(expression), print("message", expression)
-// et print("message",) (possibilite issue de la regle formelle).
 void Affichage() #Affichage :
 {}
 {
@@ -429,11 +419,9 @@ void Affichage() #Affichage :
 }
 
 // ============================================================
-// 5. EXPRESSIONS - PARTIE PRIORITAIRE POUR LE PROJET
+// 5. EXPRESSIONS 
 // ============================================================
-// Grammaire commune : les types seront verifies dans l'analyse semantique.
-// Priorites : OR < XOR < AND < comparaisons < +,- < *,/ < unaires.
-// Les noeuds binaires prennent les deux derniers noeuds sur la pile JJTree.
+
 
 void Expression() :
 {}
@@ -447,7 +435,7 @@ void ExpBool() :
     TermeXor()
 
     (
-        <OR> TermeXor() #Ou(2)
+        <OR> TermeXor() 
     )*
 }
 
@@ -457,7 +445,7 @@ void TermeXor() :
     TermeB()
 
     (
-        <XOR> TermeB() #Xor(2)
+        <XOR> TermeB()
     )*
 }
 
@@ -467,7 +455,7 @@ void TermeB() :
     UnitB()
 
     (
-        <AND> UnitB() #Et(2)
+        <AND> UnitB()
     )*
 }
 
@@ -483,24 +471,23 @@ void Comparaison() :
     ExpArith()
 
     [
-          "=" ExpArith() #Egal(2)
-        | "!=" ExpArith() #Different(2)
-        | ">" ExpArith() #Superieur(2)
-        | "<" ExpArith() #Inferieur(2)
-        | ">=" ExpArith() #SuperieurEgal(2)
-        | "<=" ExpArith() #InferieurEgal(2)
+          "=" ExpArith() 
+        | "!=" ExpArith() 
+        | ">" ExpArith() 
+        | "<" ExpArith() 
+        | ">=" ExpArith() 
+        | "<=" ExpArith() 
     ]
 }
 
-// Version sans recursion gauche de la grammaire arithmetique formelle.
 void ExpArith() :
 {}
 {
     Terme()
 
     (
-          "+" Terme() #Addition(2)
-        | "-" Terme() #Soustraction(2)
+          "+" Terme() 
+        | "-" Terme() 
     )*
 }
 
@@ -510,8 +497,8 @@ void Terme() :
     Unitaire()
 
     (
-          "*" Unitaire() #Multiplication(2)
-        | "/" Unitaire() #Division(2)
+          "*" Unitaire() 
+        | "/" Unitaire() 
     )*
 }
 
@@ -519,12 +506,10 @@ void Unitaire() :
 {}
 {
       "-" Element() #Negatif(1)
-    | <NOT> "(" Expression() ")" #Non(1)
+    | <NOT> "(" Expression() ")" 
     | Element()
 }
 
-// Les parentheses ne creent pas de noeud superflu.
-// Cette regle remplace aussi ElementB pour eviter les ambiguities.
 void Element() :
 {}
 {
@@ -542,8 +527,7 @@ void Operande() :
     | BooleenLitteral()
 }
 
-// Les feuilles stockent le Token entier, afin de conserver image et kind.
-void Nombre() #Valeur :
+void Nombre() :
 {
     Token t;
 }
@@ -558,7 +542,7 @@ void Nombre() #Valeur :
     }
 }
 
-void Chaine() #Valeur :
+void Chaine() :
 {
     Token t;
 }
@@ -570,7 +554,7 @@ void Chaine() #Valeur :
     }
 }
 
-void BooleenLitteral() #Valeur :
+void BooleenLitteral() :
 {
     Token t;
 }
@@ -588,7 +572,7 @@ void BooleenLitteral() #Valeur :
 void Litteral() :
 {}
 {
-      "-" Nombre() #Negatif(1)
+      "-" Nombre()
     | Nombre()
     | Chaine()
     | BooleenLitteral()
@@ -598,8 +582,8 @@ void Litteral() :
 // 6. TABLEAUX - SYNTAXE SEULEMENT
 // ============================================================
 
-// Homogeneite des elements a verifier lors de l'analyse semantique.
-void TableauLitteral() #Tableau :
+
+void TableauLitteral() :
 {}
 {
     "["
@@ -635,7 +619,7 @@ void Condition() #Condition :
     ]
 }
 
-void BoucleWhile() #BoucleWhile :
+void BoucleWhile() :
 {}
 {
     <WHILE> "(" Expression() ")"
@@ -643,8 +627,8 @@ void BoucleWhile() #BoucleWhile :
     Bloc()
 }
 
-// Forme retenue : FOR(INTEGER i = 0 TO 5; +1) DO { ... }
-void BoucleFor() #BoucleFor :
+
+void BoucleFor() :
 {
     Token nom;
 }
@@ -664,7 +648,7 @@ void BoucleFor() #BoucleFor :
     }
 }
 
-void Pas() #Pas :
+void Pas() :
 {
     Token signe;
     Token n;
@@ -683,10 +667,10 @@ void Pas() #Pas :
 }
 
 // ============================================================
-// 8. FONCTIONS ET PROCEDURES - SYNTAXE SEULEMENT
+// 8. FONCTIONS ET PROCEDURES
 // ============================================================
 
-void ProcDef() #Procedure :
+void ProcDef() :
 {
     Token nom;
 }
@@ -704,7 +688,7 @@ void ProcDef() #Procedure :
     }
 }
 
-void FoncDef() #Fonction :
+void FoncDef() :
 {
     Token nom;
 }
@@ -722,13 +706,13 @@ void FoncDef() #Fonction :
     }
 }
 
-void Retour() #Retour :
+void Retour() :
 {}
 {
     <RETURN> Expression()
 }
 
-void ListeParams() #Parametres :
+void ListeParams() :
 {}
 {
     [
@@ -740,7 +724,7 @@ void ListeParams() #Parametres :
     ]
 }
 
-void Param() #Parametre :
+void Param() :
 {
     Token nom;
 }
@@ -752,7 +736,7 @@ void Param() #Parametre :
     }
 }
 
-void AppelProc() #Appel :
+void AppelProc() :
 {
     Token nom;
 }
@@ -768,7 +752,7 @@ void AppelProc() #Appel :
     }
 }
 
-void AppelFonc() #Appel :
+void AppelFonc() :
 {
     Token nom;
 }
@@ -791,7 +775,7 @@ void AppelFonc() #Appel :
     }
 }
 
-void ListeArguments() #Arguments :
+void ListeArguments() :
 {}
 {
     [
