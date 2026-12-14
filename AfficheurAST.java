@@ -1,5 +1,5 @@
 public class AfficheurAST {
-    // a mettre dans main //AfficheurAST.afficher(racine, "");
+    // a mettre dans main si ça marche pas cette classe //AfficheurAST.afficher(racine, "");
     public static void afficher(SimpleNode noeud, String prefixe) {
 
         Object valeur = noeud.jjtGetValue();
