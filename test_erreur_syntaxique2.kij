@@ -1,0 +1,12 @@
+Algo Test
+GLOBAL_DECLARATION{
+  CONSTANTE INTEGER MAX = 5
+}
+PROCEDURE_MAIN() {
+  INTEGER x
+  LET x = 3
+  LET MAX = 4
+
+  if x==5:
+   print("Coucou")
+}

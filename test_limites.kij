@@ -1,0 +1,11 @@
+// Comme on n'a pas d'interpréteur on ne vérifie pas la sémantique
+Algo Test
+GLOBAL_DECLARATION{
+  CONSTANTE INTEGER MAX = 5
+}
+PROCEDURE_MAIN() {
+  INTEGER x
+  LET x = "Hello World" // Donc on peut affecter un string à un entier
+  LET y = 3 // On peut aussi affecter une variable qui n'existe pas
+  LET MAX = 4
+}

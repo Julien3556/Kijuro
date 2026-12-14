@@ -1,0 +1,9 @@
+Algo Test
+GLOBAL_DECLARATION{
+  CONSTANTE INTEGER MAX = 5
+}
+PROCEDURE_MAIN() {
+  INTEGER x
+  x = 3 // A la place de LET x = 3
+  LET MAX = 4
+}
